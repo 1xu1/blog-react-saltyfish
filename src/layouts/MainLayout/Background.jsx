@@ -1,39 +1,150 @@
 'use client'
 import './index.css'
-import { useState, useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
+
+const BACKGROUND_IMAGE = '/background.webp'
+
+// RaindropFX 配置：水珠在模糊的背景上折射、滑动并汇聚，模拟玻璃上的真实雨滴
+const RAINDROP_OPTIONS = {
+  background: BACKGROUND_IMAGE,
+
+  // 雨滴模拟：少量、小颗的水珠，长时间停留也不会铺满玻璃
+  spawnInterval: [0.18, 0.5],
+  spawnSize: [35, 80],
+  spawnLimit: 260,
+  gravity: 2000,
+  slipRate: 0.08,
+  motionInterval: [0.35, 0.9],
+  xShifting: [0, 0.08],
+  colliderSize: 1,
+  trailDropDensity: 0.2,
+  trailDropSize: [0.3, 0.5],
+  trailDistance: [20, 30],
+  trailSpread: 0.6,
+  initialSpread: 0.5,
+  shrinkRate: 0.01,
+  velocitySpread: 0.3,
+  evaporate: 12,
+
+  // 渲染：整体磨砂 + 水珠折射与高光
+  backgroundBlurSteps: 3,
+  backgroundWrapMode: 'clamp',
+  // 关闭随时间累积的水雾层，避免久置后整块玻璃发白发雾
+  mist: false,
+  dropletsPerSeconds: 120,
+  dropletSize: [5, 16],
+  smoothRaindrop: [0.94, 0.99],
+  refractBase: 0.35,
+  refractScale: 0.65,
+  raindropCompose: 'smoother',
+  raindropLightPos: [-1, 1, 2, 0],
+  raindropDiffuseLight: [0.2, 0.24, 0.3],
+  raindropShadowOffset: 0.75,
+  raindropEraserSize: [0.93, 1],
+  raindropSpecularLight: [0.55, 0.65, 0.8],
+  raindropSpecularShininess: 256,
+  raindropLightBump: 0.85,
+}
 
 export default function Background() {
-  const [drops, setDrops] = useState([])
-
-  const getDrops = () => {
-    //clear out everything
-    let increment = 0;
-    const newDrops = [];
-
-    while (increment < 100) {
-      const randoHundo = (Math.floor(Math.random() * 19 + 1));
-      const randoDelay = (Math.floor(Math.random() * 98 + 1));
-      const randoFiver = (Math.floor(Math.random() * 4 + 1));
-      const stemWidth = (Math.floor(Math.random() * 3 + 1));
-      increment += randoFiver;
-      const drop = (
-        <div className="drop" key={`drop-${increment}`} style={{ left: `${increment}%`, animationDelay: `-0.${randoDelay}s`, animationDuration: `${0.4 + 0.01 * randoHundo}s`, height: `${4 + stemWidth * 2}vh` }}>
-          <div className="stem" style={{ animationDelay: `-0.${randoDelay}s`, animationDuration: `${0.4 + 0.01 * randoHundo}s`, width: `${stemWidth}px` }}></div>
-        </div>)
-      newDrops.push(drop)
-    }
-    return newDrops
-  }
+  const canvasRef = useRef(null)
+  const [isReady, setIsReady] = useState(false)
 
   useEffect(() => {
-    // 只在客户端生成随机雨滴
-    setDrops(getDrops())
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    // 尊重系统的“减少动态效果”设置：直接展示静态毛玻璃背景
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (prefersReducedMotion) return
+
+    let cancelled = false
+    let raindropFx = null
+    let resizeFrame = 0
+
+    const getCanvasSize = () => {
+      const rect = canvas.getBoundingClientRect()
+      return {
+        width: Math.max(1, Math.round(rect.width)),
+        height: Math.max(1, Math.round(rect.height)),
+      }
+    }
+
+    const handleResize = () => {
+      cancelAnimationFrame(resizeFrame)
+      resizeFrame = requestAnimationFrame(() => {
+        if (cancelled || !raindropFx) return
+        const { width, height } = getCanvasSize()
+        raindropFx.resize(width, height)
+      })
+    }
+
+    const setup = async () => {
+      try {
+        // 库依赖 WebGL2，动态引入可避免服务端渲染阶段访问浏览器 API
+        const raindropModule = await import('raindrop-fx')
+        if (cancelled) return
+
+        const RaindropFX = raindropModule.default || raindropModule
+        const { width, height } = getCanvasSize()
+        canvas.width = width
+        canvas.height = height
+
+        raindropFx = new RaindropFX({
+          ...RAINDROP_OPTIONS,
+          canvas,
+          width,
+          height,
+        })
+
+        await raindropFx.start()
+        if (cancelled) {
+          raindropFx.destroy()
+          raindropFx = null
+          return
+        }
+
+        setIsReady(true)
+        window.addEventListener('resize', handleResize)
+      } catch (error) {
+        // 浏览器不支持 WebGL2 或初始化失败时，保留底层静态毛玻璃背景
+        console.warn('[Background] 雨滴特效初始化失败，已回退为静态毛玻璃背景。', error)
+        if (!cancelled) {
+          raindropFx?.destroy()
+          raindropFx = null
+        }
+      }
+    }
+
+    setup()
+
+    return () => {
+      cancelled = true
+      window.removeEventListener('resize', handleResize)
+      cancelAnimationFrame(resizeFrame)
+      raindropFx?.destroy()
+      raindropFx = null
+    }
   }, [])
 
   return (
-    <div className='-z-10'>
-      <div className="fixed bg-[url('/background.webp')] bg-black w-full h-full bg-cover bg-fixed top-0 left-0 -z-20 blur-sm"></div>
-      <div className="fixed top-0 left-0 rain front-row -z-10">{drops}</div>
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#0b1626]">
+      {/* 静态毛玻璃底层：首屏加载中与不支持 WebGL2 时的回退 */}
+      <div className="absolute inset-0">
+        <div className="absolute inset-0 scale-110 bg-[url('/background.webp')] bg-cover bg-center bg-no-repeat" />
+        <div className="static-frost absolute inset-0" />
+      </div>
+
+      {/* WebGL2 拟真雨滴层 */}
+      <canvas
+        ref={canvasRef}
+        className={`raindrop-canvas absolute inset-0 h-full w-full transition-opacity duration-1000 ${
+          isReady ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
+
+      {/* 玻璃反光与暗角 */}
+      <div className="rain-glass-overlay absolute inset-0" />
     </div>
   )
 }
