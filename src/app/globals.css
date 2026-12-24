@@ -32,6 +32,32 @@ body {
     rgb(var(--background-start-rgb));
 }
 
+/*
+ * 顶部路由跳转进度条。
+ * 注意：next-nprogress-bar 2.4.7 注入的样式用的是 #nprogress，
+ * 但它依赖的 nprogress-v2 实际创建的是 .nprogress（class），导致自带样式完全不生效。
+ * 这里补上正确的 .nprogress 样式，进度条才会真正显示出来。
+ */
+.nprogress {
+  pointer-events: none;
+}
+
+.nprogress .bar {
+  position: fixed;
+  z-index: 99999;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #4f46e5;
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 10px rgba(79, 70, 229, 0.55), 0 0 4px rgba(79, 70, 229, 0.8);
+}
+
+.nprogress .peg {
+  box-shadow: 0 0 10px #4f46e5, 0 0 5px #4f46e5;
+}
+
 .grid-background-img {
   background-image: linear-gradient(0deg,transparent 24%,rgba(201,195,195,.329) 25%,hsla(0,8%,80.4%,.05) 26%,transparent 27%,transparent 74%,hsla(0,5.2%,81%,.185) 75%,rgba(180,176,176,.05) 76%,transparent 77%,transparent),linear-gradient(90deg,transparent 24%,rgba(204,196,196,.226) 25%,hsla(0,4%,66.1%,.05) 26%,transparent 27%,transparent 74%,hsla(0,5.2%,81%,.185) 75%,rgba(180,176,176,.05) 76%,transparent 77%,transparent);
   background-size: 50px 50px;

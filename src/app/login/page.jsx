@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react"
 import { useRouter } from 'next/navigation'
 import { loginByGithub } from "@/service/user"
+import { startProgress } from "next-nprogress-bar"
 
 const PLAT_LOGIN_URL = {
   github: loginByGithub
@@ -15,27 +16,23 @@ export default function BlogEditor(props) {
   } = props
   const { code, plat } = React.use(searchParams)
 
-  const [msg, setMsg] = useState('稍等，正在为您的登陆跳转中')
+  const [errorMsg, setErrorMsg] = useState('')
+  // 初始提示由 code 直接推导，避免在 effect 里同步 setState
+  const msg = errorMsg || (code ? '稍等，正在为您的登陆跳转中' : '哎呀，看起来登陆失败了')
 
   useEffect(() => {
-    if (code) {
-      login(code, plat)
-    }
-    else {
-      setMsg('哎呀，看起来登陆失败了')
-    }
-  }, [])
+    if (!code) return
 
-  const login = (code, plat) => {
     PLAT_LOGIN_URL[plat](`?code=${code}`).then((res) => {
       localStorage.setItem('token', JSON.stringify(res.data.token))
       localStorage.setItem('userInfo', JSON.stringify(res.data.userInfo))
+      startProgress()
       router.push('/')
     })
       .catch(err => {
-        setMsg('哎呀，看起来登陆失败了' + err)
+        setErrorMsg('哎呀，看起来登陆失败了' + err)
       })
-  }
+  }, [code, plat, router])
 
 
 

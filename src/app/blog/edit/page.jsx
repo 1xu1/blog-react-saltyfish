@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react"
 import { useRouter } from 'next/navigation'
+import { startProgress } from 'next-nprogress-bar'
 import { getBlog, updateBlog, addBlog } from '@/service/blog.js'
 import { transBlogContent } from '@/lib/utils'
 
@@ -14,7 +15,7 @@ import { MdEditor } from 'md-editor-rt';
 import 'md-editor-rt/lib/style.css';
 
 export default function BlogEditor(props) {
-  // eslint-disable-next-line no-unused-vars
+   
   const [blogContent, setBlogContent] = useState('');
   const [blogTitle, setBlogTitle] = useState('');
   const [blogLabel, setBlogLabel] = useState('');
@@ -30,9 +31,23 @@ export default function BlogEditor(props) {
 
   const { id } = React.use(searchParams)
 
+  const setAllData = (blog) => {
+    const blogContent = (transBlogContent(blog?.blogContent ?? ''))
+    setBlogContent(blogContent)
+    setBlogTitle(blog?.blogTitle ?? '')
+    setBlogLabel(blog?.blogLabel ?? '')
+    setBlogVisibility(blog?.blogVisibility)
+  }
+
   useEffect(() => {
-    refreshBlog()
-  }, []);
+    getBlog({ id }).then(res => {
+      const blog = res.data
+      setBlogContent(transBlogContent(blog?.blogContent ?? ''))
+      setBlogTitle(blog?.blogTitle ?? '')
+      setBlogLabel(blog?.blogLabel ?? '')
+      setBlogVisibility(blog?.blogVisibility)
+    })
+  }, [id]);
 
   const saveBlog = () => {
     const param = {
@@ -73,21 +88,6 @@ export default function BlogEditor(props) {
     }
   }
 
-  const setAllData = (blog) => {
-    const blogContent = (transBlogContent(blog?.blogContent ?? ''))
-    setBlogContent(blogContent)
-    setBlogTitle(blog?.blogTitle ?? '')
-    setBlogLabel(blog?.blogLabel ?? '')
-    setBlogVisibility(blog?.blogVisibility)
-  }
-
-  const refreshBlog = () => {
-    getBlog({ id }).then(res => {
-      const blog = res.data
-      setAllData(blog)
-    })
-  }
-
   const createBlog = () => {
     const param = {
       blogContent: '新增博文，请在此编辑',
@@ -97,6 +97,7 @@ export default function BlogEditor(props) {
     addBlog(param)
       .then(res => {
         message.success('新增博文成功')
+        startProgress()
         router.push('/blogEditor?id=' + res?.data?.id)
         router.refresh()
       })
