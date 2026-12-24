@@ -72,8 +72,7 @@ export async function getBlogComment(blogId, limit = 20, offset = 0) {
     .select({
       ...m_comment,
       avaterUrl: m_user.avaterUrl,
-      name: m_user.userName,
-      userId: m_user.id
+      name: m_user.userName
     })
     .from(m_comment)
     .leftJoin(m_user, eq(m_comment.userId, m_user.id))
@@ -93,6 +92,7 @@ export async function addComment(comment) {
       userId: comment.userId,
       blogId: comment.blogId,
       like: 0,
+      createTime: new Date(),
     })
     .returning(m_comment);
   return data[0]

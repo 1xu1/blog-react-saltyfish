@@ -62,6 +62,27 @@ export default function Background() {
     let raindropFx = null
     let resizeFrame = 0
 
+    // raindrop-fx 只提供 stop()，不同版本可能暴露 stop/destroy，统一兜底，避免卸载时抛错导致路由跳转崩溃
+    const stopInstance = (instance) => {
+      if (!instance) return
+      try {
+        if (typeof instance.stop === 'function') {
+          instance.stop()
+        } else if (typeof instance.destroy === 'function') {
+          instance.destroy()
+        }
+      } catch (error) {
+        // 销毁特效失败不应影响路由跳转或页面卸载
+        console.warn('[Background] 雨滴特效销毁失败。', error)
+      }
+    }
+
+    const disposeRaindropFx = () => {
+      const instance = raindropFx
+      raindropFx = null
+      stopInstance(instance)
+    }
+
     const getCanvasSize = () => {
       const rect = canvas.getBoundingClientRect()
       return {
@@ -90,17 +111,19 @@ export default function Background() {
         canvas.width = width
         canvas.height = height
 
-        raindropFx = new RaindropFX({
+        const instance = new RaindropFX({
           ...RAINDROP_OPTIONS,
           canvas,
           width,
           height,
         })
+        raindropFx = instance
 
-        await raindropFx.start()
+        await instance.start()
         if (cancelled) {
-          raindropFx.destroy()
-          raindropFx = null
+          // 若在 start() 加载资源期间已卸载，start() 仍会挂上动画帧，这里必须再停一次
+          stopInstance(instance)
+          if (raindropFx === instance) raindropFx = null
           return
         }
 
@@ -110,8 +133,7 @@ export default function Background() {
         // 浏览器不支持 WebGL2 或初始化失败时，保留底层静态毛玻璃背景
         console.warn('[Background] 雨滴特效初始化失败，已回退为静态毛玻璃背景。', error)
         if (!cancelled) {
-          raindropFx?.destroy()
-          raindropFx = null
+          disposeRaindropFx()
         }
       }
     }
@@ -122,8 +144,7 @@ export default function Background() {
       cancelled = true
       window.removeEventListener('resize', handleResize)
       cancelAnimationFrame(resizeFrame)
-      raindropFx?.destroy()
-      raindropFx = null
+      disposeRaindropFx()
     }
   }, [])
 

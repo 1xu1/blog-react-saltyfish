@@ -18,7 +18,7 @@ export default async function Page(props) {
   const loadingSkeleton = () => {
     const content = []
     for (let i = 0; i < firstLoadingSize; i++) {
-      content.push(<div className="w-full border-y bg-white hover:shadow p-5 mb-2">
+      content.push(<div key={i} className="w-full border-y bg-white hover:shadow p-5 mb-2">
         <div className="animate-pulse flex max-w-2xl w-full mx-auto">
           <div className="flex-1 space-y-3 py-1">
             <div className="h-4 w-40 bg-slate-200 rounded"></div>
